@@ -87,7 +87,11 @@ internal static partial class DvdVirtualMachine
                             throw new UnsupportedInstruction("Goto target is outside this command table.");
                         line = instruction.Target - 1; continue;
                     case Operation.Break: return Success(DvdVmStatus.Break);
-                    case Operation.Navigate: return Success(DvdVmStatus.NavigationRequested, instruction.Navigation);
+                    case Operation.Navigate:
+                        // A taken LinkNoLink ends the table without changing the selected button.
+                        if (instruction.Navigation is { Kind: DvdVmNavigationKind.SelectButton, Button: 0 })
+                            return Success(DvdVmStatus.Completed);
+                        return Success(DvdVmStatus.NavigationRequested, instruction.Navigation);
                     case Operation.Highlight:
                         var highlight = Value(instruction.Source);
                         if ((highlight & 1023) != 0 || (highlight >> 10) is < 1 or > 36)

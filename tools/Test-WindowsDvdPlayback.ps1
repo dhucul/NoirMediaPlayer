@@ -17,7 +17,7 @@ if (![IO.File]::Exists((Join-Path $dvdSource 'VIDEO_TS.IFO'))) {
 $project = Join-Path $PSScriptRoot 'NoirMediaPlayer.DvdTestHost\NoirMediaPlayer.DvdTestHost.csproj'
 & dotnet build $project --configuration Release --verbosity minimal -p:Platform=x64 -p:UseSharedCompilation=false -p:RestoreIgnoreFailedSources=true -m:1 -nr:false
 if ($LASTEXITCODE -ne 0) { throw 'The native DVD test build failed.' }
-$target = Join-Path $PSScriptRoot 'NoirMediaPlayer.DvdTestHost\bin\x64\Release\net10.0-windows\NoirMediaPlayer.DvdTestHost.exe'
+$target = Join-Path $PSScriptRoot 'NoirMediaPlayer.DvdTestHost\bin\x64\Release\net11.0-windows\NoirMediaPlayer.DvdTestHost.exe'
 $reportFolder = [IO.Path]::GetFullPath($ReportDirectory)
 [IO.Directory]::CreateDirectory($reportFolder) | Out-Null
 $report = Join-Path $reportFolder ('dvd-native-' + [DateTime]::Now.ToString('yyyyMMdd-HHmmss') + '-' + [Guid]::NewGuid().ToString('N') + '.jsonl')

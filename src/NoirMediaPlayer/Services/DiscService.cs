@@ -365,21 +365,20 @@ public static class DiscService
             return new EjectAttempt(false, Marshal.GetLastWin32Error());
         }
 
-        using var completionEvent = new EventWaitHandle(false, EventResetMode.AutoReset);
+        using var completionEvent = new EventWaitHandle(false, EventResetMode.ManualReset);
 
         // The kernel writes to this handle for as long as the I/O is pending, so it has to be
         // kept from being released and recycled underneath the overlapped operation.
         var eventHandleReferenced = false;
-        completionEvent.SafeWaitHandle.DangerousAddRef(ref eventHandleReferenced);
-
-        var overlapped = new NativeOverlappedData
-        {
-            EventHandle = completionEvent.SafeWaitHandle.DangerousGetHandle()
-        };
         var overlappedPointer = Marshal.AllocHGlobal(Marshal.SizeOf<NativeOverlappedData>());
         var operationPending = false;
         try
         {
+            completionEvent.SafeWaitHandle.DangerousAddRef(ref eventHandleReferenced);
+            var overlapped = new NativeOverlappedData
+            {
+                EventHandle = completionEvent.SafeWaitHandle.DangerousGetHandle()
+            };
             Marshal.StructureToPtr(overlapped, overlappedPointer, fDeleteOld: false);
             cancellationToken.ThrowIfCancellationRequested();
 

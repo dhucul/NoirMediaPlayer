@@ -15,7 +15,7 @@ if not exist "G:\VIDEO_TS\VIDEO_TS.IFO" (
 )
 
 set "testProject=%~dp0NoirMediaPlayer.DvdTestHost\NoirMediaPlayer.DvdTestHost.csproj"
-set "testProgram=%~dp0NoirMediaPlayer.DvdTestHost\bin\x64\Release\net10.0-windows\NoirMediaPlayer.DvdTestHost.exe"
+set "testProgram=%~dp0NoirMediaPlayer.DvdTestHost\bin\x64\Release\net11.0-windows\NoirMediaPlayer.DvdTestHost.exe"
 if not exist "%testProgram%" (
     echo Building the native DVD test...
     dotnet build "%testProject%" --configuration Release --verbosity minimal -p:Platform=x64 -p:UseSharedCompilation=false -p:RestoreIgnoreFailedSources=true -m:1 -nr:false

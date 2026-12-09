@@ -186,5 +186,19 @@ public sealed class DvdVirtualMachineTests
     }
 
     private static DvdButtonCommand Command(string hex) => new(Convert.ToUInt64(hex, 16));
+
+    [Theory]
+    [InlineData("2001000000000000", 1, 0)]  // Taken LinkNoLink with no button.
+    [InlineData("20A1000000010000", 2, 7)]  // g0 != 1, so the link is skipped.
+    public void ButtonlessLinkEndsTheTableOnlyWhenTaken(string link, int steps, ushort expected)
+    {
+        var initial = new DvdVmState();
+        var result = Run(initial, link, "7100000000070000");
+        Assert.Equal(DvdVmStatus.Completed, result.Status);
+        Assert.Equal(steps, result.InstructionsExecuted);
+        Assert.Equal(expected, result.State.General[0]);
+        Assert.Null(result.Navigation);
+    }
+
     private static DvdVmExecution Run(DvdVmState state, params string[] commands) => DvdVirtualMachine.Execute(commands.Select(Command).ToArray(), state);
 }

@@ -1,5 +1,6 @@
 using System.IO;
 using System.IO.Compression;
+using System.Reflection;
 using System.Text.Json;
 using NoirMediaPlayer.Models;
 using NoirMediaPlayer.Services;
@@ -9,6 +10,74 @@ namespace NoirMediaPlayer.Tests;
 
 public sealed class ServiceRegressionTests
 {
+    [Fact]
+    public async Task SettingsLoad_UnreadableLocationSuppressesLaterSaves()
+    {
+        using var temp = new TempDirectory();
+        var path = Path.Combine(temp.Path, "settings.json");
+        Directory.CreateDirectory(path);
+        var service = new SettingsService(path);
+        var defaults = service.Load();
+        Assert.True(service.LoadFailed);
+
+        Directory.Delete(path);
+        const string original = """{"Volume":19}""";
+        await File.WriteAllTextAsync(path, original);
+        await service.SaveAsync(defaults);
+        Assert.Equal(original, await File.ReadAllTextAsync(path));
+    }
+
+    [Fact]
+    public async Task SettingsSave_FilenameWithoutDirectoryRoundTrips()
+    {
+        var filename = $"noir-settings-{Guid.NewGuid():N}.json";
+        try
+        {
+            await new SettingsService(filename).SaveAsync(new PlayerSettings { Volume = 43 });
+            Assert.Equal(43, new SettingsService(filename).Load().Volume);
+        }
+        finally { File.Delete(filename); }
+    }
+
+    [Fact]
+    public async Task SettingsSave_TrimsOldestHistoryToFitReaderWithoutMutatingLiveSettings()
+    {
+        using var temp = new TempDirectory();
+        var path = Path.Combine(temp.Path, "settings.json");
+        var settings = new PlayerSettings { Volume = 43 };
+        var directory = string.Join("\\", Enumerable.Repeat(new string('x', 99), 45));
+        for (var i = 0; i < 250; i++)
+            settings.ResumePositions.Add($@"C:\library\{directory}\{i}.mp4", i + 10_000);
+        var original = settings.ResumePositions.ToArray();
+        await new SettingsService(path).SaveAsync(settings);
+
+        var loaded = new SettingsService(path).Load();
+        Assert.Equal(43, loaded.Volume);
+        Assert.InRange(new FileInfo(path).Length, 1L, 1_048_576L);
+        Assert.InRange(loaded.ResumePositions.Count, 1, original.Length - 1);
+        Assert.Equal(original.TakeLast(loaded.ResumePositions.Count), loaded.ResumePositions.ToArray());
+        Assert.Equal(original, settings.ResumePositions.ToArray());
+    }
+
+    [Theory]
+    [InlineData(1, 32_769)]      // One source line is too long.
+    [InlineData(9_000, 930)]     // Every line fits, but their combined UTF-8 size does not.
+    public async Task PlaylistExport_RefusesOversizedOutputAndPreservesDestination(int count, int suffixLength)
+    {
+        using var temp = new TempDirectory();
+        var path = Path.Combine(temp.Path, "queue.m3u8");
+        const string original = "#EXTM3U\nhttps://example.invalid/original.mp4\n";
+        await File.WriteAllTextAsync(path, original);
+        var suffix = new string('a', suffixLength);
+        var items = Enumerable.Range(0, count)
+            .Select(i => MediaSourceService.CreateNetworkItem($"https://example.invalid/{i}/{suffix}")).ToArray();
+        var write = typeof(MainWindow).GetMethod("WritePlaylistAsync", BindingFlags.Static | BindingFlags.NonPublic)!;
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            (Task)write.Invoke(null, [path, items, CancellationToken.None])!);
+        Assert.Equal(original, await File.ReadAllTextAsync(path));
+        Assert.Equal(new[] { path }, Directory.GetFiles(temp.Path));
+    }
+
     [Theory]
     [InlineData("https://example.com/video.mp4")]
     [InlineData("rtsp://camera.example/live")]

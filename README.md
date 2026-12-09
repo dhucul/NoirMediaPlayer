@@ -1,6 +1,6 @@
 # NOIR Media Player
 
-NOIR is a modern, keyboard-first DVD, video, audio, and network-stream player for Windows. It is built with WPF on .NET 10, uses Windows Media Foundation for supported local and direct HTTP/HTTPS playback, and retains VLC/AACS as a compatibility fallback during the migration to Windows APIs.
+NOIR is a modern, keyboard-first DVD, video, audio, and network-stream player for Windows. It is built with WPF on .NET 11, uses Windows Media Foundation for supported local and direct HTTP/HTTPS playback, and retains VLC/AACS as a compatibility fallback during the migration to Windows APIs.
 
 **Mac version:** a native Apple Silicon port is available at [NoirMediaPlayer-Mac](https://github.com/dhucul/NoirMediaPlayer-Mac). Download the disk image from its [latest release](https://github.com/dhucul/NoirMediaPlayer-Mac/releases/latest).
 
@@ -192,7 +192,7 @@ Run `tools/Inspect-WindowsDiscSupport.ps1` in 64-bit PowerShell to check whether
 
 Double-click `tools/Inspect-WindowsDiscSupport.cmd` to run the same component/codec check outside the development sandbox without entering PowerShell commands or starting another disc test. It saves a new `components-*.json` report under `%LOCALAPPDATA%/NoirMediaPlayer/NativeDiscTests`, including the modern MPEG-2 decoder's exact class ID and activation HRESULT. This is useful for confirming whether the sandbox-only licensing result also occurs in the normal Windows session.
 
-Run the new DVD playback test from ordinary 64-bit Windows PowerShell, using the .NET 10 SDK and an explicit disc drive or DVD folder:
+Run the new DVD playback test from ordinary 64-bit Windows PowerShell, using the .NET 11 SDK and an explicit disc drive or DVD folder:
 
 ```powershell
 & './tools/Test-WindowsDvdPlayback.ps1' -Source 'G:\'
@@ -218,7 +218,7 @@ Check picture and sound, pause/play/stop, seeking, chapters, root/title menus, a
 
 If an optical drive is inaccessible inside a restricted development session but readable in Explorer, run `tools/Export-DiscTestMetadata.ps1 -Source 'G:\' -Destination '<new local folder>'` in ordinary Windows PowerShell. It copies bounded BDMV playlist/clip-info metadata, or DVD IFO/BUP metadata, and records stream names/sizes. It never copies video/audio streams, AACS files or keys. The destination must be new and outside the source; a metadata export is not a playable disc.
 
-Inspect a Blu-ray disc root, BDMV folder, metadata export or individual MPLS file with the .NET 10 SDK:
+Inspect a Blu-ray disc root, BDMV folder, metadata export or individual MPLS file with the .NET 11 SDK:
 
 ```powershell
 dotnet run --project tools/NoirMediaPlayer.DiscInspector --configuration Release -p:Platform=x64 -- --source '<disc or export folder>' --output '<new report.json>'
@@ -277,11 +277,11 @@ For protected media, place your legally obtained plaintext `KEYDB.cfg` at `%APPD
 Requirements:
 
 - Windows 10 or later, x64
-- .NET 10 SDK (`10.0.400` or a compatible newer feature band)
+- .NET 11 SDK (`11.0.100` or a compatible newer feature band)
 
 The solution builds Release Windows x64 only. Individual projects default to
 Release/x64, and non-x64 platforms or runtime identifiers fail the build. The
-current application is `src\NoirMediaPlayer\bin\x64\Release\net10.0-windows\win-x64\NoirMediaPlayer.exe`.
+current application is `src\NoirMediaPlayer\bin\x64\Release\net11.0-windows\win-x64\NoirMediaPlayer.exe`.
 Obsolete platform outputs, publish copies and runtime backups have been removed;
 the selected immutable runtime, source records and native toolchain are retained.
 

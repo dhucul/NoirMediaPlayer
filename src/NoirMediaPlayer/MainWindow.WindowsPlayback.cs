@@ -141,8 +141,10 @@ public partial class MainWindow
             catch (Exception exception)
             {
                 Debug.WriteLine(exception);
+                if (_isClosing || generation != Interlocked.Read(ref _playbackGeneration) ||
+                    !ReferenceEquals(player, _windowsPlayer)) return;
                 _windowsFailureReason = $"0x{exception.HResult:X8}: {exception.Message}";
-                if (generation == Interlocked.Read(ref _playbackGeneration)) await SwitchToVlcAsync();
+                await SwitchToVlcAsync();
             }
         });
     }

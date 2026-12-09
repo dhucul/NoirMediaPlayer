@@ -145,4 +145,47 @@ public sealed class HttpSnapshotStreamTests
         }
         finally { Marshal.FreeHGlobal(read); }
     }
+
+    [Fact]
+    public async Task HttpSnapshotStream_AcceptsUppercaseByteRangeUnits()
+    {
+        await using var server = new LoopbackMediaServer(Media, ".mp4", "video/mp4") { RangeUnit = "BYTES" };
+        using var input = new WindowsSnapshotHttpStream(server.Url);
+        input.Seek(BlockSize, 0, 0);
+        Assert.Equal(Media[BlockSize..(BlockSize + 16)], Read(input, 16));
+        Assert.Equal("\"noir-test\"", server.LastIfRange);
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData(null, 0)]
+    [InlineData("W/\"v1\"", 120)]
+    public async Task HttpSnapshotStream_RequiresStrongValidatorOnlyForAdditionalBlocks(string? entityTag, int? ageSeconds)
+    {
+        var now = DateTimeOffset.UnixEpoch.AddDays(1);
+        await using var server = new LoopbackMediaServer(Media, ".mp4", "video/mp4")
+        {
+            EntityTag = entityTag, Date = now, LastModified = ageSeconds.HasValue ? now.AddSeconds(-ageSeconds.Value) : null
+        };
+        using var input = new WindowsSnapshotHttpStream(server.Url);
+        Assert.Equal(Media[..16], Read(input, 16));
+        input.Seek(BlockSize, 0, 0);
+        Assert.Throws<NotSupportedException>(() => Read(input, 16));
+        Assert.Equal(1, server.Requests);
+        Assert.Null(server.LastIfRange);
+    }
+
+    [Fact]
+    public async Task HttpSnapshotStream_UsesEligibleDateInAbsenceOfEntityTag()
+    {
+        var modified = DateTimeOffset.UnixEpoch;
+        await using var server = new LoopbackMediaServer(Media, ".mp4", "video/mp4")
+        {
+            EntityTag = null, Date = modified.AddMinutes(1), LastModified = modified
+        };
+        using var input = new WindowsSnapshotHttpStream(server.Url);
+        input.Seek(BlockSize, 0, 0);
+        Assert.Equal(Media[BlockSize..(BlockSize + 16)], Read(input, 16));
+        Assert.Equal(modified.ToString("R"), server.LastIfRange);
+    }
 }

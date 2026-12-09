@@ -1853,7 +1853,8 @@ public partial class MainWindow : Window
 
     private void PersistCurrentPosition(bool force)
     {
-        if (_playbackDisposed || !_settings.RememberPosition || _currentItem is null || _currentItem.IsNetwork)
+        if (_playbackDisposed || _playbackState == PlaybackState.Ended || !_settings.RememberPosition ||
+            _currentItem is null || _currentItem.IsNetwork)
         {
             return;
         }
@@ -2441,6 +2442,8 @@ public partial class MainWindow : Window
         IReadOnlyList<PlaylistItem> items,
         CancellationToken cancellationToken)
     {
+        await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+        cancellationToken.ThrowIfCancellationRequested();
         var directory = Path.GetDirectoryName(Path.GetFullPath(destinationPath))!;
         var temporaryPath = Path.Combine(
             directory,
@@ -2457,17 +2460,26 @@ public partial class MainWindow : Window
                              FileOptions.Asynchronous | FileOptions.SequentialScan))
             await using (var writer = new StreamWriter(stream, new UTF8Encoding(false)))
             {
-                await writer.WriteLineAsync("#EXTM3U".AsMemory(), cancellationToken);
+                int bytes = 0, lines = 0;
+                Task WriteLine(string line)
+                {
+                    if (line.Length > PlaylistTextReader.MaximumLineCharacters ||
+                        line.AsSpan().ContainsAny('\r', '\n') || ++lines > PlaylistTextReader.MaximumLines)
+                        throw new InvalidDataException("A playlist entry exceeds the import limits.");
+                    bytes += writer.Encoding.GetByteCount(line) + writer.Encoding.GetByteCount(writer.NewLine);
+                    if (bytes > PlaylistTextReader.MaximumFileBytes)
+                        throw new InvalidDataException("The playlist exceeds the import byte limit.");
+                    return writer.WriteLineAsync(line.AsMemory(), cancellationToken);
+                }
+                await WriteLine("#EXTM3U");
                 foreach (var item in items)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     var duration = item.DurationMilliseconds > 0 ? item.DurationMilliseconds / 1000 : -1;
-                    await writer.WriteLineAsync($"#EXTINF:{duration},{item.Title}".AsMemory(), cancellationToken);
+                    await WriteLine($"#EXTINF:{duration},{item.Title}");
                     // An exported playlist is a shareable file: never write a stream password
                     // into it. The rest of the URI is preserved so the entry stays playable.
-                    await writer.WriteLineAsync(
-                        MediaSourceService.RedactCredentials(item.Source).AsMemory(),
-                        cancellationToken);
+                    await WriteLine(MediaSourceService.RedactCredentials(item.Source));
                 }
 
                 await writer.FlushAsync(cancellationToken);

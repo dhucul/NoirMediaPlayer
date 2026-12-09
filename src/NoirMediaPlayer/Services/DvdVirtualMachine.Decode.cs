@@ -46,8 +46,6 @@ internal static partial class DvdVirtualMachine
                 break;
             case 1:
                 instruction = new(Operation.Navigate, Navigation: fields.Byte(0, 0x10) == 0 ? DecodeLink(fields) : DecodeJump(fields));
-                // LinkNoLink with no button is a genuine no-op, not a stream movement.
-                if (instruction.Navigation is { Kind: DvdVmNavigationKind.SelectButton, Button: 0 }) instruction = new(Operation.Nop);
                 break;
             case 2:
                 if (fields.Byte(0, 15) != 6 || fields.Byte(1, 15) != 0)

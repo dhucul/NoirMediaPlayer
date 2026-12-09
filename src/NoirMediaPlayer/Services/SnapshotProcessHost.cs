@@ -13,7 +13,7 @@ internal static class SnapshotProcessHost
         {
             // Leave the pipe open until process exit. Disposing it on success
             // would race the EOF watchdog and turn a valid capture into a failure.
-            var input = Console.OpenStandardInput();
+            var input = new BufferedStream(Console.OpenStandardInput(), 4096);
             var message = SnapshotProtocol.Read(input);
             _ = Task.Run(() =>
             {

@@ -6,9 +6,9 @@ native playback operation stalled for over 20 seconds is reported, commands are 
 longer dropped silently while compatibility playback starts, and a startup watchdog
 race is closed. Native video sizing from 1.0.9 is retained.
 
-It packages the custom VLC engine selected by
+New builds from this checkout package the custom VLC engine selected by
 [`DefaultRuntime.props`](../vlc/DefaultRuntime.props), DVD navigation, Blu-ray
-support, AACS libraries, and the .NET 10 Windows desktop runtime. A separate .NET
+support, AACS libraries, and the .NET 11 Windows desktop runtime. A separate .NET
 installation is not needed.
 
 Publish into a fresh directory and pass that exact directory to Inno Setup. The

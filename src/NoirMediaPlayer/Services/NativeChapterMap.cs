@@ -9,8 +9,14 @@ internal sealed class NativeChapterMap(long[] starts, bool firstChapterBeforeSta
     {
         // MP4's first chapter is current before its first marker; Matroska can
         // have an unchaptered lead-in. Keep each container's navigation behavior.
-        var current = firstChapterBeforeStart && Starts.Count > 0 ? 0 : -1;
-        for (var index = 0; index < Starts.Count && Starts[index] <= time; index++) current = index;
+        int low = 0, high = Starts.Count;
+        while (low < high)
+        {
+            var middle = low + (high - low) / 2;
+            if (Starts[middle] <= time) low = middle + 1;
+            else high = middle;
+        }
+        var current = firstChapterBeforeStart && low == 0 && Starts.Count > 0 ? 0 : low - 1;
         var target = current + (next ? 1 : -1);
         return target >= 0 && target < Starts.Count ? Starts[target] : null;
     }

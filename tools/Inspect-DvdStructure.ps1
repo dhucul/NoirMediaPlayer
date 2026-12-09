@@ -17,7 +17,7 @@ if (![IO.Directory]::Exists($videoTs)) { throw "No readable VIDEO_TS folder was 
 $project = Join-Path $PSScriptRoot 'NoirMediaPlayer.DiscInspector\NoirMediaPlayer.DiscInspector.csproj'
 & dotnet build $project --configuration Release --verbosity minimal -p:Platform=x64 -p:UseSharedCompilation=false -p:RestoreIgnoreFailedSources=true -m:1 -nr:false
 if ($LASTEXITCODE -ne 0) { throw 'The first-party disc inspector build failed.' }
-$program = Join-Path $PSScriptRoot 'NoirMediaPlayer.DiscInspector\bin\x64\Release\net10.0-windows\NoirMediaPlayer.DiscInspector.exe'
+$program = Join-Path $PSScriptRoot 'NoirMediaPlayer.DiscInspector\bin\x64\Release\net11.0-windows\NoirMediaPlayer.DiscInspector.exe'
 $folder = [IO.Path]::GetFullPath($ReportDirectory)
 [IO.Directory]::CreateDirectory($folder) | Out-Null
 $report = Join-Path $folder ('dvd-structure-' + [DateTime]::Now.ToString('yyyyMMdd-HHmmss') + '-' + [Guid]::NewGuid().ToString('N') + '.json')

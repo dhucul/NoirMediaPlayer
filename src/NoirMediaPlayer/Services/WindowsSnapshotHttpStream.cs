@@ -68,10 +68,12 @@ internal sealed class WindowsSnapshotHttpStream : IStream, IDisposable
         {
             if (_entityTag is not null) request.Headers.IfRange = new RangeConditionHeaderValue(EntityTagHeaderValue.Parse(_entityTag));
             else if (_lastModified is { } modified) request.Headers.IfRange = new RangeConditionHeaderValue(modified);
+            else throw new NotSupportedException("Additional ranges require a strong representation validator.");
         }
         using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, _token).ConfigureAwait(false);
         var range = response.Content.Headers.ContentRange;
-        if (response.StatusCode != HttpStatusCode.PartialContent || range?.Unit != "bytes" ||
+        if (response.StatusCode != HttpStatusCode.PartialContent || range is null ||
+            !range.Unit.Equals("bytes", StringComparison.OrdinalIgnoreCase) ||
             range.From != start || range.Length is not > 0 || range.To is null ||
             range.To != Math.Min(end, range.Length.Value - 1) ||
             response.Content.Headers.ContentEncoding.Any(value => !value.Equals("identity", StringComparison.OrdinalIgnoreCase)))
@@ -85,7 +87,11 @@ internal sealed class WindowsSnapshotHttpStream : IStream, IDisposable
         {
             Length = range.Length.Value;
             _entityTag = tag;
-            _lastModified = lastModified;
+            // A weak ETag rules out date-based If-Range. Allow a date only with
+            // a conservative clock-skew margin between Date and Last-Modified.
+            _lastModified = response.Headers.ETag is null && lastModified is { } modified &&
+                response.Headers.Date is { } date && date - modified >= TimeSpan.FromMinutes(1)
+                ? modified : null;
             _resolvedUrl = redirected.AbsoluteUri;
             ContentType = response.Content.Headers.ContentType?.MediaType ?? ContentType;
         }

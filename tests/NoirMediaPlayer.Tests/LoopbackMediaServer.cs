@@ -30,6 +30,10 @@ internal sealed class LoopbackMediaServer : IAsyncDisposable
     internal LoopbackResponse Response { get => (LoopbackResponse)Volatile.Read(ref _response); set => Volatile.Write(ref _response, (int)value); }
     internal bool ResetResponseAfterRequest { get; set; }
     internal string? LastIfRange { get; private set; }
+    internal string RangeUnit { get; init; } = "bytes";
+    internal string? EntityTag { get; init; } = "\"noir-test\"";
+    internal DateTimeOffset? Date { get; init; }
+    internal DateTimeOffset? LastModified { get; init; }
     internal string Url { get; }
 
     internal LoopbackMediaServer(byte[] media, string extension, string contentType)
@@ -101,12 +105,15 @@ internal sealed class LoopbackMediaServer : IAsyncDisposable
                 var length = (int)(end - start + 1);
                 var headers = $"HTTP/1.1 {(partial ? "206 Partial Content" : "200 OK")}\r\nContent-Type: {_contentType}\r\nAccept-Ranges: bytes\r\nConnection: close\r\n";
                 headers += response == LoopbackResponse.ExcessChunked ? "Transfer-Encoding: chunked\r\n" : $"Content-Length: {length}\r\n";
-                headers += $"ETag: \"{(response == LoopbackResponse.ChangedEntity ? "changed" : "noir-test")}\"\r\n";
+                var entityTag = response == LoopbackResponse.ChangedEntity ? "\"changed\"" : EntityTag;
+                if (entityTag is not null) headers += $"ETag: {entityTag}\r\n";
+                if (Date is { } date) headers += $"Date: {date:R}\r\n";
+                if (LastModified is { } modified) headers += $"Last-Modified: {modified:R}\r\n";
                 if (response == LoopbackResponse.Compressed) headers += "Content-Encoding: gzip\r\n";
                 if (partial)
                 {
                     var total = response == LoopbackResponse.UnknownLength ? "*" : (_media.Length + (response == LoopbackResponse.ChangedLength ? 1 : 0)).ToString();
-                    headers += $"Content-Range: bytes {start + (response == LoopbackResponse.WrongRange ? 1 : 0)}-{end}/{total}\r\n";
+                    headers += $"Content-Range: {RangeUnit} {start + (response == LoopbackResponse.WrongRange ? 1 : 0)}-{end}/{total}\r\n";
                 }
                 await stream.WriteAsync(Encoding.ASCII.GetBytes(headers + "\r\n"), _stop.Token);
                 if (response == LoopbackResponse.StallBody) await Task.Delay(Timeout.Infinite, _stop.Token);

@@ -19,7 +19,7 @@ $taskRuntime = (Resolve-Path -LiteralPath $RuntimeDirectory).Path
 $taskResults = [IO.Path]::GetFullPath($ResultsDirectory)
 $taskFixtures = Join-Path $taskRepo 'artifacts\vlc-validation\fixtures'
 $taskProject = Join-Path $taskRepo 'tools\NoirMediaPlayer.VlcProbe\NoirMediaPlayer.VlcProbe.csproj'
-$taskProbe = Join-Path (Split-Path $taskProject) 'bin\x64\Release\net10.0-windows\NoirMediaPlayer.VlcProbe.exe'
+$taskProbe = Join-Path (Split-Path $taskProject) 'bin\x64\Release\net11.0-windows\NoirMediaPlayer.VlcProbe.exe'
 if (!$NoBuild) {
     dotnet build $taskProject -c Release -p:Platform=x64 -p:UseSharedCompilation=false -m:1 -nr:false --verbosity minimal
     if ($LASTEXITCODE -ne 0) { throw 'Playback probe build failed.' }

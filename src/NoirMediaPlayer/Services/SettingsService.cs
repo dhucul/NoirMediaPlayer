@@ -21,10 +21,10 @@ public sealed class SettingsService
 
     public SettingsService(string? settingsPath = null)
     {
-        _settingsPath = settingsPath ?? Path.Combine(
+        _settingsPath = Path.GetFullPath(settingsPath ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "NoirMediaPlayer",
-            "settings.json");
+            "settings.json"));
     }
 
     /// <summary>
@@ -40,17 +40,6 @@ public sealed class SettingsService
         LoadFailed = false;
         try
         {
-            if (!File.Exists(_settingsPath))
-            {
-                return new PlayerSettings();
-            }
-
-            var fileInfo = new FileInfo(_settingsPath);
-            if (fileInfo.Length is <= 0 or > MaxSettingsFileBytes)
-            {
-                return new PlayerSettings();
-            }
-
             using var stream = new FileStream(
                 _settingsPath,
                 FileMode.Open,
@@ -58,8 +47,13 @@ public sealed class SettingsService
                 FileShare.Read,
                 bufferSize: 4096,
                 FileOptions.SequentialScan);
+            if (stream.Length is <= 0 or > MaxSettingsFileBytes) return new PlayerSettings();
             var settings = JsonSerializer.Deserialize<PlayerSettings>(stream, JsonOptions) ?? new PlayerSettings();
             return Normalize(settings);
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return new PlayerSettings();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -82,11 +76,11 @@ public sealed class SettingsService
             return;
         }
 
-        string content;
+        byte[] content;
         try
         {
             // Capture mutable settings before yielding away from the UI thread.
-            content = JsonSerializer.Serialize(settings, JsonOptions);
+            content = JsonSerializer.SerializeToUtf8Bytes(settings, JsonOptions);
         }
         catch
         {
@@ -99,10 +93,23 @@ public sealed class SettingsService
         string? temporaryPath = null;
         try
         {
+            if (content.Length > MaxSettingsFileBytes)
+            {
+                // Trim a private snapshot so the live UI retains its complete history.
+                var snapshot = JsonSerializer.Deserialize<PlayerSettings>(content, JsonOptions)!;
+                while (content.Length > MaxSettingsFileBytes && snapshot.ResumePositions is { Count: > 0 } history)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var remove = Math.Max(1, history.Count / 10);
+                    for (var i = 0; i < remove; i++) history.RemoveAt(0);
+                    content = JsonSerializer.SerializeToUtf8Bytes(snapshot, JsonOptions);
+                }
+                if (content.Length > MaxSettingsFileBytes) return;
+            }
             var directory = Path.GetDirectoryName(_settingsPath)!;
             Directory.CreateDirectory(directory);
             temporaryPath = $"{_settingsPath}.{Environment.ProcessId}.{Guid.NewGuid():N}.tmp";
-            await File.WriteAllTextAsync(temporaryPath, content, cancellationToken).ConfigureAwait(false);
+            await File.WriteAllBytesAsync(temporaryPath, content, cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             File.Move(temporaryPath, _settingsPath, true);
             temporaryPath = null;
