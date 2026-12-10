@@ -1,10 +1,7 @@
 # Building the NOIR installer
 
-The 1.0.10 x64 installer fixes playback-core issues found in a logic and concurrency
-audit. Windows-to-VLC handoffs no longer show a resume notice or seek to zero, a
-native playback operation stalled for over 20 seconds is reported, commands are no
-longer dropped silently while compatibility playback starts, and a startup watchdog
-race is closed. Native video sizing from 1.0.9 is retained.
+The 1.0.11 x64 installer includes fixes for playlist export, settings persistence,
+HTTP range validation, and DVD command navigation.
 
 New builds from this checkout package the custom VLC engine selected by
 [`DefaultRuntime.props`](../vlc/DefaultRuntime.props), DVD navigation, Blu-ray
@@ -28,10 +25,10 @@ $innoCompiler = Join-Path $env:ProgramFiles 'Inno Setup 7/ISCC.exe'
 if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed.' }
 ```
 
-This release uses the installed Inno Setup 7 compiler (engine version 7.1.0).
+This build uses Inno Setup 7.
 Adjust `$innoCompiler` if Inno Setup is installed elsewhere.
 
-The result is `Installer/NOIR-Media-Player-Setup-1.0.10-x64.exe`, with an adjacent
+The result is `Installer/NOIR-Media-Player-Setup-1.0.11-x64.exe`, with an adjacent
 `.sha256` checksum file. Setup retains the existing application identity and
 shortcuts. During an upgrade it closes NOIR and replaces the entire bundled VLC
 runtime directory, preventing stale modules or data from being mixed with the
